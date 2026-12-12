@@ -4,10 +4,12 @@ import userEvent from '@testing-library/user-event'
 import PhotoGallery from '@/components/PhotoGallery'
 import { useAuth } from '@/contexts/AuthContext'
 import { usePhotos } from '@/contexts/PhotoContext'
+import { downloadPhoto } from '@/lib/download'
 
 // Mock the contexts
 jest.mock('@/contexts/AuthContext')
 jest.mock('@/contexts/PhotoContext')
+jest.mock('@/lib/download')
 
 const mockPhotos = [
   {
@@ -209,6 +211,44 @@ describe('PhotoGallery', () => {
       // Verify mockDeletePhoto is defined (it's passed to the component)
       expect(mockDeletePhoto).toBeDefined()
       expect(typeof mockDeletePhoto).toBe('function')
+    })
+  })
+
+  describe('Photo Download', () => {
+    it('downloads the photo when clicking the download button in the viewer', async () => {
+      ;(downloadPhoto as jest.Mock).mockResolvedValue(undefined)
+      render(<PhotoGallery />)
+      fireEvent.click(screen.getAllByRole('img')[0])
+
+      const buttons = screen.getAllByRole('button', { name: /download photo/i })
+      fireEvent.click(buttons[buttons.length - 1])
+
+      await waitFor(() => {
+        expect(downloadPhoto).toHaveBeenCalledWith(expect.objectContaining({ id: 'photo1' }))
+      })
+    })
+
+    it('does not open the viewer when clicking download in the grid', async () => {
+      ;(downloadPhoto as jest.Mock).mockResolvedValue(undefined)
+      render(<PhotoGallery />)
+      const imagesBefore = screen.getAllByRole('img').length
+
+      fireEvent.click(screen.getAllByRole('button', { name: /download photo/i })[0])
+
+      await waitFor(() => expect(downloadPhoto).toHaveBeenCalledTimes(1))
+      expect(screen.getAllByRole('img')).toHaveLength(imagesBefore)
+    })
+
+    it('tells the user when a download fails', async () => {
+      ;(downloadPhoto as jest.Mock).mockRejectedValue(new Error('nope'))
+      const alertSpy = jest.spyOn(window, 'alert').mockImplementation(() => {})
+      jest.spyOn(console, 'error').mockImplementation(() => {})
+      render(<PhotoGallery />)
+
+      fireEvent.click(screen.getAllByRole('button', { name: /download photo/i })[0])
+
+      await waitFor(() => expect(alertSpy).toHaveBeenCalled())
+      jest.restoreAllMocks()
     })
   })
 

@@ -2,9 +2,10 @@
 
 import { useState, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Download, Calendar, User, Camera, Trash2, RefreshCw } from 'lucide-react'
+import { Download, Calendar, User, Camera, Trash2, Loader2 } from 'lucide-react'
 import { useAuth } from '@/contexts/AuthContext'
 import { usePhotos } from '@/contexts/PhotoContext'
+import { downloadPhoto } from '@/lib/download'
 
 interface Photo {
   id: string
@@ -20,6 +21,7 @@ export default function PhotoGallery() {
   const [isEditingDate, setIsEditingDate] = useState(false)
   const [editedDateTime, setEditedDateTime] = useState('')
   const [imageCache, setImageCache] = useState<Set<string>>(new Set())
+  const [downloadingIds, setDownloadingIds] = useState<Set<string>>(new Set())
   const { user } = useAuth()
   const { photos, isLoading, deletePhoto, refreshPhotos } = usePhotos()
 
@@ -108,9 +110,21 @@ export default function PhotoGallery() {
     return url
   }
 
-  const handleDownload = (photo: Photo) => {
-    // In a real app, this would trigger a download
-    console.log('Downloading:', photo.title)
+  const handleDownload = async (photo: Photo) => {
+    if (downloadingIds.has(photo.id)) return
+    setDownloadingIds(prev => new Set(prev).add(photo.id))
+    try {
+      await downloadPhoto(photo)
+    } catch (error) {
+      console.error('Failed to download photo:', error)
+      alert('Sorry, that photo could not be downloaded. Please try again.')
+    } finally {
+      setDownloadingIds(prev => {
+        const next = new Set(prev)
+        next.delete(photo.id)
+        return next
+      })
+    }
   }
 
   const handleDeletePhoto = async (photoId: string) => {
@@ -365,9 +379,14 @@ export default function PhotoGallery() {
                             e.stopPropagation()
                             handleDownload(photo)
                           }}
-                          className="p-1 text-white hover:text-primary-400 transition-colors"
+                          disabled={downloadingIds.has(photo.id)}
+                          className="p-1 text-white hover:text-primary-400 transition-colors disabled:opacity-70"
+                          title="Download"
+                          aria-label="Download photo"
                         >
-                          <Download className="h-4 w-4" />
+                          {downloadingIds.has(photo.id)
+                            ? <Loader2 className="h-4 w-4 animate-spin" />
+                            : <Download className="h-4 w-4" />}
                         </button>
                         {user && user.displayName === photo.uploadedBy && (
                           <button
@@ -522,10 +541,14 @@ export default function PhotoGallery() {
                       e.stopPropagation()
                       handleDownload(selectedPhoto)
                     }}
-                    className="p-2 text-white/70 hover:text-white transition-colors"
+                    disabled={downloadingIds.has(selectedPhoto.id)}
+                    className="p-2 text-white/70 hover:text-white transition-colors disabled:opacity-70"
                     title="Download"
+                    aria-label="Download photo"
                   >
-                    <Download className="h-4 w-4" />
+                    {downloadingIds.has(selectedPhoto.id)
+                      ? <Loader2 className="h-4 w-4 animate-spin" />
+                      : <Download className="h-4 w-4" />}
                   </button>
                   {user && user.displayName === selectedPhoto.uploadedBy && (
                     <button
