@@ -481,16 +481,18 @@ export default function PhotoGallery() {
 
             {/* Bottom metadata bar */}
             <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/80 to-transparent p-4">
-              <div className="flex items-center justify-between text-white text-sm">
-                <div className="flex items-center space-x-4">
-                  <div className="flex items-center space-x-2">
+              {/* Wraps on narrow phones: the buttons drop to their own row instead of
+                  squeezing the name and date into a column or pushing delete off-screen */}
+              <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 text-white text-sm">
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                  <div className="flex items-center space-x-2 whitespace-nowrap">
                     <User className="h-4 w-4" />
                     <span>{selectedPhoto.uploadedBy}</span>
                   </div>
-                  <div className="flex items-center space-x-2">
+                  <div className="flex items-center space-x-2 whitespace-nowrap">
                     <Calendar className="h-4 w-4" />
                     {isEditingDate ? (
-                      <div className="flex items-center space-x-2" onClick={(e) => e.stopPropagation()}>
+                      <div className="flex flex-wrap items-center gap-2" onClick={(e) => e.stopPropagation()}>
                         <input
                           type="datetime-local"
                           value={editedDateTime}
@@ -524,7 +526,8 @@ export default function PhotoGallery() {
                             handleEditDate(selectedPhoto)
                           }
                         }}
-                        className={user && user.displayName === selectedPhoto.uploadedBy ? "cursor-pointer hover:text-blue-300" : ""}
+                        // relative z-10: above the download button's enlarged tap area
+                        className={user && user.displayName === selectedPhoto.uploadedBy ? "relative z-10 cursor-pointer hover:text-blue-300" : "relative z-10"}
                         title={user && user.displayName === selectedPhoto.uploadedBy ? "Click to edit date/time" : ""}
                       >
                         {new Date(selectedPhoto.uploadedAt).toLocaleDateString('en-US', {
@@ -541,14 +544,16 @@ export default function PhotoGallery() {
                   </div>
                 </div>
 
-                <div className="flex items-center space-x-2">
+                <div className="ml-auto flex items-center space-x-2">
                   <button
                     onClick={(e) => {
                       e.stopPropagation()
                       handleDownload(selectedPhoto)
                     }}
                     disabled={downloadingIds.has(selectedPhoto.id)}
-                    className="flex items-center gap-2 min-h-[44px] px-4 rounded-full bg-white/15 text-white font-medium hover:bg-white/25 active:bg-white/30 transition-colors disabled:opacity-70"
+                    // The ::before extends the tappable area past the visible pill, so a
+                    // thumb that lands near it still counts (and doesn't close the viewer).
+                    className="relative flex items-center gap-2 min-h-[44px] px-4 rounded-full bg-white/15 text-white font-medium hover:bg-white/25 active:bg-white/30 transition-colors disabled:opacity-70 before:absolute before:-top-4 before:-bottom-4 before:-left-2 before:-right-4"
                     title="Download"
                     aria-label="Download photo"
                   >
@@ -563,7 +568,8 @@ export default function PhotoGallery() {
                         e.stopPropagation()
                         handleDeletePhoto(selectedPhoto.id)
                       }}
-                      className="p-2 text-white/70 hover:text-red-400 transition-colors"
+                      // Sits above the download button's enlarged tap area
+                      className="relative z-10 p-2 text-white/70 hover:text-red-400 transition-colors"
                       title="Delete photo"
                     >
                       <Trash2 className="h-4 w-4" />
