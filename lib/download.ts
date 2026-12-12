@@ -54,6 +54,8 @@ export function getDownloadInfo(photo: DownloadablePhoto) {
   }
 }
 
+class HttpError extends Error {}
+
 // iPhone/iPad: a downloaded file lands in the Files app, where photos go to be
 // forgotten. The share sheet offers "Save Image", which puts it in Photos.
 function isIOS(): boolean {
@@ -79,13 +81,46 @@ function saveBlob(blob: Blob, filename: string) {
   setTimeout(() => URL.revokeObjectURL(objectUrl), 10_000)
 }
 
+async function fetchBlob(url: string): Promise<Blob> {
+  const response = await fetch(url, { mode: 'cors' })
+  if (!response.ok) throw new HttpError(`Photo download failed: HTTP ${response.status}`)
+  return response.blob()
+}
+
+// iOS only lets a page open the share sheet shortly after a tap. A full-size
+// photo over a cell connection can take longer than that to arrive, and then
+// iOS refuses the share sheet. So on iOS we start fetching as soon as a photo
+// is opened in the viewer; by the time he taps Download the file is ready.
+const prefetched = new Map<string, Promise<Blob>>()
+const MAX_PREFETCHED = 3
+
+export function prefetchPhoto(photo: DownloadablePhoto): void {
+  if (!isIOS()) return
+  const { fetchUrl } = getDownloadInfo(photo)
+  if (prefetched.has(fetchUrl)) return
+
+  const pending = fetchBlob(fetchUrl)
+  // A failed prefetch shouldn't stick: the tap will try again for real.
+  pending.catch(() => prefetched.delete(fetchUrl))
+  prefetched.set(fetchUrl, pending)
+
+  while (prefetched.size > MAX_PREFETCHED) {
+    prefetched.delete(prefetched.keys().next().value as string)
+  }
+}
+
 export async function downloadPhoto(photo: DownloadablePhoto): Promise<void> {
   const { filename, fetchUrl, attachmentUrl } = getDownloadInfo(photo)
 
-  let response: Response
+  let blob: Blob
   try {
-    response = await fetch(fetchUrl, { mode: 'cors' })
+    blob = await (prefetched.get(fetchUrl) ?? fetchBlob(fetchUrl))
   } catch (error) {
+    // Cloudinary answered with an error. The attachment URL points at the
+    // same asset, so it would fail too, and would navigate away from the
+    // gallery to an error page. Let the caller report it instead.
+    if (error instanceof HttpError) throw error
+
     // The browser wouldn't let us read the bytes (an extension blocking the
     // request, a flaky connection). Let Cloudinary send the file as an
     // attachment instead: following a link to an attachment response
@@ -94,14 +129,6 @@ export async function downloadPhoto(photo: DownloadablePhoto): Promise<void> {
     clickLink(attachmentUrl)
     return
   }
-
-  // Cloudinary answered with an error. The attachment URL points at the same
-  // asset, so it would fail too, and would navigate away from the gallery to
-  // an error page. Let the caller report it instead.
-  if (!response.ok) {
-    throw new Error(`Photo download failed: HTTP ${response.status}`)
-  }
-  const blob = await response.blob()
 
   if (isIOS() && typeof navigator.share === 'function') {
     const file = new File([blob], filename, { type: blob.type || 'image/jpeg' })

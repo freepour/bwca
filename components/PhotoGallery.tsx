@@ -5,7 +5,7 @@ import { motion, AnimatePresence } from 'framer-motion'
 import { Download, Calendar, User, Camera, Trash2, Loader2 } from 'lucide-react'
 import { useAuth } from '@/contexts/AuthContext'
 import { usePhotos } from '@/contexts/PhotoContext'
-import { downloadPhoto } from '@/lib/download'
+import { downloadPhoto, prefetchPhoto } from '@/lib/download'
 
 interface Photo {
   id: string
@@ -43,6 +43,9 @@ export default function PhotoGallery() {
   // Preload full-resolution images when viewing a photo
   useEffect(() => {
     if (!selectedPhoto) return
+
+    // Get the file ready so the download button responds instantly (iOS only)
+    prefetchPhoto(selectedPhoto)
 
     // Add current photo to cache
     if (!imageCache.has(selectedPhoto.url)) {
@@ -373,7 +376,10 @@ export default function PhotoGallery() {
                         <span className="text-sm font-medium">{photo.uploadedBy}</span>
                       </div>
 
-                      <div className="flex space-x-2">
+                      {/* Only on devices with a mouse: on a phone these would be invisible
+                          but still tappable, so a tap on a thumbnail's corner would download
+                          or try to delete it instead of opening it. */}
+                      <div className="hidden [@media(hover:hover)]:flex space-x-2">
                         <button
                           onClick={(e) => {
                             e.stopPropagation()
@@ -542,13 +548,14 @@ export default function PhotoGallery() {
                       handleDownload(selectedPhoto)
                     }}
                     disabled={downloadingIds.has(selectedPhoto.id)}
-                    className="p-2 text-white/70 hover:text-white transition-colors disabled:opacity-70"
+                    className="flex items-center gap-2 min-h-[44px] px-4 rounded-full bg-white/15 text-white font-medium hover:bg-white/25 active:bg-white/30 transition-colors disabled:opacity-70"
                     title="Download"
                     aria-label="Download photo"
                   >
                     {downloadingIds.has(selectedPhoto.id)
-                      ? <Loader2 className="h-4 w-4 animate-spin" />
-                      : <Download className="h-4 w-4" />}
+                      ? <Loader2 className="h-5 w-5 animate-spin" />
+                      : <Download className="h-5 w-5" />}
+                    <span>Download</span>
                   </button>
                   {user && user.displayName === selectedPhoto.uploadedBy && (
                     <button

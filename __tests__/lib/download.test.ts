@@ -1,4 +1,4 @@
-import { downloadPhoto, getDownloadInfo } from '@/lib/download'
+import { downloadPhoto, getDownloadInfo, prefetchPhoto } from '@/lib/download'
 
 const photo = {
   url: 'https://res.cloudinary.com/test/image/upload/v123/bwca/abc123.jpg?v=123',
@@ -93,5 +93,100 @@ describe('downloadPhoto', () => {
 
     await expect(downloadPhoto(photo)).rejects.toThrow('HTTP 404')
     expect(clickedAnchors).toHaveLength(0)
+  })
+})
+
+describe('on an iPhone', () => {
+  const originalFetch = global.fetch
+  let clickedAnchors: HTMLAnchorElement[]
+  let share: jest.Mock
+  let n = 0
+  // Fresh URL per test so the prefetch cache can't leak between tests.
+  const iphonePhoto = () => ({ url: `https://res.cloudinary.com/test/image/upload/v1/bwca/p${++n}.jpg`, title: 'IMG_7001' })
+
+  beforeEach(() => {
+    clickedAnchors = []
+    jest.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+      clickedAnchors.push(this)
+    })
+    jest.spyOn(navigator, 'userAgent', 'get').mockReturnValue(
+      'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1'
+    )
+    share = jest.fn().mockResolvedValue(undefined)
+    Object.defineProperty(navigator, 'share', { value: share, configurable: true })
+    Object.defineProperty(navigator, 'canShare', { value: () => true, configurable: true })
+    URL.createObjectURL = jest.fn(() => 'blob:fake-url')
+    URL.revokeObjectURL = jest.fn()
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      blob: () => Promise.resolve(new Blob(['x'], { type: 'image/jpeg' })),
+    }) as jest.Mock
+  })
+
+  afterEach(() => {
+    global.fetch = originalFetch
+    delete (navigator as any).share
+    delete (navigator as any).canShare
+    jest.restoreAllMocks()
+  })
+
+  it('opens the share sheet with the photo so it can be saved to Photos', async () => {
+    await downloadPhoto(iphonePhoto())
+
+    expect(share).toHaveBeenCalledTimes(1)
+    const file = share.mock.calls[0][0].files[0] as File
+    expect(file.name).toBe('IMG_7001.jpg')
+    expect(file.type).toBe('image/jpeg')
+    expect(clickedAnchors).toHaveLength(0)
+  })
+
+  it('fetches when the photo is opened, and reuses that on tap', async () => {
+    const p = iphonePhoto()
+    prefetchPhoto(p)
+    expect(global.fetch).toHaveBeenCalledTimes(1)
+
+    await downloadPhoto(p)
+
+    expect(global.fetch).toHaveBeenCalledTimes(1)
+    expect(share).toHaveBeenCalledTimes(1)
+  })
+
+  it('retries for real if the prefetch failed', async () => {
+    const p = iphonePhoto()
+    ;(global.fetch as jest.Mock).mockRejectedValueOnce(new TypeError('offline'))
+    prefetchPhoto(p)
+    await new Promise(r => setTimeout(r, 0))
+
+    await downloadPhoto(p)
+
+    expect(global.fetch).toHaveBeenCalledTimes(2)
+    expect(share).toHaveBeenCalledTimes(1)
+  })
+
+  it('falls back to a normal download if iOS refuses the share sheet', async () => {
+    share.mockRejectedValue(new DOMException('too late', 'NotAllowedError'))
+
+    await downloadPhoto(iphonePhoto())
+
+    expect(clickedAnchors).toHaveLength(1)
+    expect(clickedAnchors[0].download).toBe('IMG_7001.jpg')
+  })
+
+  it('does nothing more if he closes the share sheet', async () => {
+    share.mockRejectedValue(new DOMException('cancelled', 'AbortError'))
+
+    await downloadPhoto(iphonePhoto())
+
+    expect(clickedAnchors).toHaveLength(0)
+  })
+})
+
+describe('prefetchPhoto off iOS', () => {
+  it('does not spend data fetching anything', () => {
+    const originalFetch = global.fetch
+    global.fetch = jest.fn() as jest.Mock
+    prefetchPhoto({ url: 'https://res.cloudinary.com/test/image/upload/v1/bwca/desk.jpg', title: 'x' })
+    expect(global.fetch).not.toHaveBeenCalled()
+    global.fetch = originalFetch
   })
 })
