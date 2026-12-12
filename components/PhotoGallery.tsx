@@ -161,10 +161,15 @@ export default function PhotoGallery() {
 
   const handleEditDate = (photo: Photo) => {
     setIsEditingDate(true)
-    // Format datetime for input field (YYYY-MM-DDTHH:mm)
+    // Format datetime for input field (YYYY-MM-DDTHH:mm), in local time: the
+    // input and handleSaveDate both treat the value as local, and so does the
+    // date shown in the viewer. (toISOString() would give UTC and shift the
+    // photo by the timezone offset every time it was saved.)
     // We'll preserve seconds and milliseconds when saving
     const date = new Date(photo.uploadedAt)
-    const formattedDateTime = date.toISOString().slice(0, 16)
+    const pad = (n: number) => String(n).padStart(2, '0')
+    const formattedDateTime = `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}` +
+      `T${pad(date.getHours())}:${pad(date.getMinutes())}`
     setEditedDateTime(formattedDateTime)
   }
 
@@ -205,7 +210,7 @@ export default function PhotoGallery() {
         // Update selected photo with new date
         setSelectedPhoto({
           ...selectedPhoto,
-          uploadedAt: new Date(editedDateTime).toISOString()
+          uploadedAt: editedDate.toISOString()
         })
       } else {
         alert('Failed to update photo date: ' + data.error)
@@ -355,6 +360,9 @@ export default function PhotoGallery() {
                   <img
                     src={getThumbnailUrl(photo.url)}
                     alt={photo.title}
+                    // 500+ thumbnails: only fetch the ones scrolled into view
+                    loading="lazy"
+                    decoding="async"
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                     onError={(e) => {
                       // Hide parent container if image fails to load

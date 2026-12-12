@@ -1,6 +1,6 @@
 'use client'
 
-import { createContext, useContext, useState, useEffect, ReactNode } from 'react'
+import { createContext, useContext, useState, useEffect, useRef, ReactNode } from 'react'
 
 interface Photo {
   id: string
@@ -15,7 +15,7 @@ interface PhotoContextType {
   isLoading: boolean
   addPhoto: (photo: Photo) => void
   updatePhoto: (id: string, updates: Partial<Photo>) => void
-  deletePhoto: (id: string) => void
+  deletePhoto: (id: string) => Promise<void>
   refreshPhotos: () => Promise<void>
 }
 
@@ -38,6 +38,10 @@ export function PhotoProvider({ children }: { children: ReactNode }) {
     }
     return new Set()
   })
+  // loadPhotos also runs from a listener registered once on mount, so it reads
+  // the deleted IDs through a ref; the state value it closed over would be stale.
+  const deletedPhotoIdsRef = useRef(deletedPhotoIds)
+  deletedPhotoIdsRef.current = deletedPhotoIds
 
   // Load photos from Cloudinary
   const loadPhotos = async () => {
@@ -65,7 +69,7 @@ export function PhotoProvider({ children }: { children: ReactNode }) {
           // Combine: API photos (source of truth) + recent local photos
           // BUT filter out any photos we know have been deleted
           const allPhotos = [...newPhotos, ...recentLocalPhotos]
-          return allPhotos.filter(p => !deletedPhotoIds.has(p.id))
+          return allPhotos.filter(p => !deletedPhotoIdsRef.current.has(p.id))
         })
       } else {
         console.error('Failed to load photos:', data.error)
@@ -130,14 +134,28 @@ export function PhotoProvider({ children }: { children: ReactNode }) {
   }
 
   const deletePhoto = async (id: string) => {
+    const removed = photos.find(photo => photo.id === id)
+
+    // Put the photo back exactly as it was. Don't re-fetch the list to restore
+    // it: if the delete failed because the connection dropped, that fetch fails
+    // too and the photo stays hidden even though it was never deleted.
+    const restore = () => {
+      setDeletedPhotoIds(prev => {
+        const next = new Set(prev)
+        next.delete(id)
+        return next
+      })
+      if (removed) {
+        setPhotos(prev => prev.some(photo => photo.id === id) ? prev : [...prev, removed])
+      }
+    }
+
+    // Mark as deleted and hide it immediately so it can't reappear meanwhile
+    setDeletedPhotoIds(prev => new Set(prev).add(id))
+    setPhotos(prev => prev.filter(photo => photo.id !== id))
+
+    let data
     try {
-      // Mark as deleted immediately to prevent it from reappearing
-      setDeletedPhotoIds(prev => new Set(prev).add(id))
-
-      // Immediately remove from local state
-      setPhotos(prev => prev.filter(photo => photo.id !== id))
-
-      // Delete from Cloudinary in the background
       const response = await fetch('/api/delete', {
         method: 'DELETE',
         headers: {
@@ -145,32 +163,17 @@ export function PhotoProvider({ children }: { children: ReactNode }) {
         },
         body: JSON.stringify({ photoId: id })
       })
-
-      const data = await response.json()
-
-      if (!data.success) {
-        console.error('Delete failed:', data.error)
-        // Remove from deleted list if delete failed
-        setDeletedPhotoIds(prev => {
-          const next = new Set(prev)
-          next.delete(id)
-          return next
-        })
-        // Re-add the photo back if delete failed
-        await loadPhotos()
-        throw new Error(data.error || 'Delete failed')
-      }
+      data = await response.json()
     } catch (error) {
       console.error('Error deleting photo:', error)
-      // Remove from deleted list if delete failed
-      setDeletedPhotoIds(prev => {
-        const next = new Set(prev)
-        next.delete(id)
-        return next
-      })
-      // Reload photos to restore state if delete failed
-      await loadPhotos()
+      restore()
       throw error
+    }
+
+    if (!data.success) {
+      console.error('Delete failed:', data.error)
+      restore()
+      throw new Error(data.error || 'Delete failed')
     }
   }
 

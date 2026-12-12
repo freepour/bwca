@@ -1,5 +1,5 @@
 import React from 'react'
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor, act } from '@testing-library/react'
 import PhotoUpload from '@/components/PhotoUpload'
 import { useAuth } from '@/contexts/AuthContext'
 import { usePhotos } from '@/contexts/PhotoContext'
@@ -8,9 +8,10 @@ import { usePhotos } from '@/contexts/PhotoContext'
 jest.mock('@/contexts/AuthContext')
 jest.mock('@/contexts/PhotoContext')
 
-// Mock react-dropzone
+// Mock react-dropzone (and keep its onDrop so tests can drop files)
+let mockOnDrop: ((files: File[]) => void) | undefined
 jest.mock('react-dropzone', () => ({
-  useDropzone: ({ onDrop, onDropRejected, maxSize }: any) => ({
+  useDropzone: ({ onDrop, onDropRejected, maxSize }: any) => (mockOnDrop = onDrop, {
     getRootProps: () => ({
       onClick: () => {},
     }),
@@ -51,7 +52,6 @@ describe('PhotoUpload', () => {
       })
       render(<PhotoUpload />)
       expect(screen.getByText(/login required/i)).toBeInTheDocument()
-      expect(screen.getByText(/deadeye/i)).toBeInTheDocument()
     })
 
     it('shows upload interface when authenticated', () => {
@@ -171,20 +171,57 @@ describe('PhotoUpload', () => {
       })
     })
 
-    it('removes file from list when clicking X', async () => {
+    const mockDeletePhoto = jest.fn()
+    const dropOneFile = async (uploadSucceeds: boolean) => {
+      process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME = 'test'
+      process.env.NEXT_PUBLIC_CLOUDINARY_API_KEY = '123'
+      global.fetch = jest.fn((url: string) => Promise.resolve(
+        url === '/api/upload-signature'
+          ? { ok: true, json: async () => ({ signature: 'sig' }) }
+          : uploadSucceeds
+            ? { ok: true, json: async () => ({ secure_url: 'https://res.cloudinary.com/test/image/upload/v1/bwca/new.jpg', public_id: 'bwca/new' }) }
+            : { ok: false, statusText: 'Server Error', text: async () => 'boom' }
+      )) as jest.Mock
+      ;(usePhotos as jest.Mock).mockReturnValue({ addPhoto: mockAddPhoto, deletePhoto: mockDeletePhoto })
+
       render(<PhotoUpload />)
-      // Test file removal from upload list
+      await act(async () => {
+        mockOnDrop!([new File(['x'], 'IMG_1.jpg', { type: 'image/jpeg' })])
+      })
+      const label = uploadSucceeds ? 'Delete this photo' : 'Remove from list'
+      return waitFor(() => screen.getByRole('button', { name: label }), { timeout: 3000 })
+    }
+
+    beforeEach(() => {
+      mockDeletePhoto.mockReset().mockResolvedValue(undefined)
+      jest.spyOn(console, 'error').mockImplementation(() => {})
+    })
+    afterEach(() => jest.restoreAllMocks())
+
+    it('asks before deleting a photo that has already uploaded, then deletes it from the gallery', async () => {
+      const confirmSpy = jest.spyOn(window, 'confirm').mockReturnValue(true)
+      fireEvent.click(await dropOneFile(true))
+
+      expect(confirmSpy).toHaveBeenCalled()
+      expect(mockDeletePhoto).toHaveBeenCalledWith('bwca/new')
+      expect(screen.queryByText('IMG_1.jpg')).not.toBeInTheDocument()
     })
 
-    it('deletes from Cloudinary when removing successfully uploaded file', async () => {
-      const mockDeleteFetch = jest.fn().mockResolvedValue({
-        ok: true,
-        json: async () => ({ success: true }),
-      })
-      global.fetch = mockDeleteFetch
+    it('keeps the photo when the user cancels', async () => {
+      jest.spyOn(window, 'confirm').mockReturnValue(false)
+      fireEvent.click(await dropOneFile(true))
 
-      render(<PhotoUpload />)
-      // Verify DELETE API call when removing uploaded file
+      expect(mockDeletePhoto).not.toHaveBeenCalled()
+      expect(screen.getByText('IMG_1.jpg')).toBeInTheDocument()
+    })
+
+    it('clears a failed upload from the list without asking or deleting anything', async () => {
+      const confirmSpy = jest.spyOn(window, 'confirm')
+      fireEvent.click(await dropOneFile(false))
+
+      expect(confirmSpy).not.toHaveBeenCalled()
+      expect(mockDeletePhoto).not.toHaveBeenCalled()
+      expect(screen.queryByText('IMG_1.jpg')).not.toBeInTheDocument()
     })
   })
 

@@ -96,22 +96,23 @@ describe('PhotoGallery', () => {
       expect(allPhotosButton).toHaveClass('bg-white')
     })
 
-    it('calculates day numbers relative to September 1', () => {
+    it('shows a filter for each day with its photo count', () => {
       render(<PhotoGallery />)
-      // Photo from Sep 1 should be Day 1
-      expect(screen.getByText(/day 1/i)).toBeInTheDocument()
-      // Photo from Sep 2 should be Day 2
-      expect(screen.getByText(/day 2/i)).toBeInTheDocument()
+      expect(screen.getByText('Sep 1 (1)')).toBeInTheDocument()
+      expect(screen.getByText('Sep 2 (1)')).toBeInTheDocument()
+      expect(screen.getByText('Sep 3 (1)')).toBeInTheDocument()
     })
 
-    it('filters photos by day when clicking filter', async () => {
+    it('shows only that day\'s photos when clicking a day filter', async () => {
       render(<PhotoGallery />)
-      const day1Filter = screen.getByText(/day 1/i)
-      fireEvent.click(day1Filter)
+      const sep1Filter = screen.getByText('Sep 1 (1)')
+      fireEvent.click(sep1Filter)
 
       await waitFor(() => {
-        expect(day1Filter).toHaveClass('bg-white')
+        expect(sep1Filter).toHaveClass('bg-white')
       })
+      expect(screen.getAllByRole('img')).toHaveLength(1)
+      expect(screen.getByAltText('Photo 1')).toBeInTheDocument()
     })
   })
 
@@ -197,11 +198,37 @@ describe('PhotoGallery', () => {
   })
 
   describe('Date/Time Editing', () => {
-    it('renders date information for photos', () => {
+    it('renders a heading for each day', () => {
       render(<PhotoGallery />)
-      // Photos should have dates in the gallery
-      expect(screen.getByText(/day 1/i)).toBeInTheDocument()
-      expect(screen.getByText(/day 2/i)).toBeInTheDocument()
+      expect(screen.getByText('September 1, 2025')).toBeInTheDocument()
+      expect(screen.getByText('September 2, 2025')).toBeInTheDocument()
+    })
+
+    // Tests run in America/Chicago (see jest.global-setup.js)
+    describe('in a timezone behind UTC', () => {
+      it('runs in Chicago time', () => {
+        expect(new Date('2025-09-01T10:00:00.000Z').getHours()).toBe(5)
+      })
+
+      it('opens the editor at the time shown, not the UTC time', () => {
+        render(<PhotoGallery />)
+        fireEvent.click(screen.getAllByRole('img')[0])
+        // 2025-09-01T10:00Z is 05:00 in Chicago
+        fireEvent.click(screen.getByTitle('Click to edit date/time'))
+        expect(screen.getByDisplayValue('2025-09-01T05:00')).toBeInTheDocument()
+      })
+
+      it('saving without changes keeps the same moment', async () => {
+        global.fetch = jest.fn().mockResolvedValue({ json: async () => ({ success: true }) }) as jest.Mock
+        render(<PhotoGallery />)
+        fireEvent.click(screen.getAllByRole('img')[0])
+        fireEvent.click(screen.getByTitle('Click to edit date/time'))
+        fireEvent.click(screen.getByText('Save'))
+
+        await waitFor(() => expect(global.fetch).toHaveBeenCalled())
+        const body = JSON.parse((global.fetch as jest.Mock).mock.calls[0][1].body)
+        expect(body.newDateTime).toBe('2025-09-01T10:00:00.000Z')
+      })
     })
   })
 

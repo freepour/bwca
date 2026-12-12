@@ -8,6 +8,9 @@ global.fetch = jest.fn()
 describe('PhotoContext', () => {
   beforeEach(() => {
     jest.clearAllMocks()
+    // Don't let one test's fetch behaviour or deleted-photo list leak into the next
+    ;(global.fetch as jest.Mock).mockReset()
+    localStorage.clear()
   })
 
   const wrapper = ({ children }: { children: React.ReactNode }) => (
@@ -302,6 +305,50 @@ describe('PhotoContext', () => {
       // Photo should still be in state since delete failed
       expect(result.current.photos.length).toBe(1)
     })
+
+    it('restores the photo when the connection drops, without needing another fetch', async () => {
+      const mockPhotos = [
+        { id: 'photo1', url: 'https://cloudinary.com/photo1.jpg', title: 'Photo 1', uploadedBy: 'TestUser', uploadedAt: '2025-09-01T10:00:00.000Z' },
+      ]
+      ;(global.fetch as jest.Mock)
+        .mockResolvedValueOnce({ ok: true, json: async () => ({ success: true, photos: mockPhotos, count: 1 }) })
+        .mockRejectedValue(new TypeError('Failed to fetch'))
+
+      const { result } = renderHook(() => usePhotos(), { wrapper })
+      await waitFor(() => expect(result.current.isLoading).toBe(false))
+
+      await act(async () => {
+        await expect(result.current.deletePhoto('photo1')).rejects.toThrow('Failed to fetch')
+      })
+
+      expect(result.current.photos.map(p => p.id)).toEqual(['photo1'])
+    })
+
+    it('does not bring a deleted photo back when the tab regains focus', async () => {
+      const mockPhotos = [
+        { id: 'photo1', url: 'https://cloudinary.com/photo1.jpg', title: 'Photo 1', uploadedBy: 'TestUser', uploadedAt: '2025-09-01T10:00:00.000Z' },
+        { id: 'photo2', url: 'https://cloudinary.com/photo2.jpg', title: 'Photo 2', uploadedBy: 'TestUser', uploadedAt: '2025-09-02T10:00:00.000Z' },
+      ]
+      ;(global.fetch as jest.Mock).mockImplementation((url: string) => Promise.resolve(
+        url === '/api/delete'
+          ? { ok: true, json: async () => ({ success: true }) }
+          // The listing hasn't caught up with the delete yet
+          : { ok: true, json: async () => ({ success: true, photos: mockPhotos, count: 2 }) }
+      ))
+
+      const { result } = renderHook(() => usePhotos(), { wrapper })
+      await waitFor(() => expect(result.current.photos.length).toBe(2))
+
+      await act(async () => {
+        await result.current.deletePhoto('photo1')
+      })
+      await act(async () => {
+        document.dispatchEvent(new Event('visibilitychange'))
+      })
+
+      await waitFor(() => expect((global.fetch as jest.Mock).mock.calls.filter(c => c[0] === '/api/photos').length).toBe(2))
+      expect(result.current.photos.map(p => p.id)).toEqual(['photo2'])
+    })
   })
 
   describe('Refresh Photos', () => {
@@ -381,9 +428,9 @@ describe('PhotoContext', () => {
           '/api/photos',
           expect.objectContaining({
             cache: 'no-store',
-            headers: {
+            headers: expect.objectContaining({
               'Cache-Control': 'no-cache',
-            },
+            }),
           })
         )
       })

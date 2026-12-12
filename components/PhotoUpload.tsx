@@ -26,7 +26,7 @@ export default function PhotoUpload() {
   const [uploadQueue, setUploadQueue] = useState<Array<{ id: string; file: File }>>([])
   const [currentlyUploading, setCurrentlyUploading] = useState<Set<string>>(new Set())
   const { user } = useAuth()
-  const { addPhoto } = usePhotos()
+  const { addPhoto, deletePhoto } = usePhotos()
 
   const MAX_CONCURRENT_UPLOADS = 2 // Process 2 uploads at a time
 
@@ -280,6 +280,13 @@ export default function PhotoUpload() {
 
   const removeFile = async (fileId: string) => {
     const file = uploadedFiles.find(f => f.id === fileId)
+    const alreadyUploaded = file?.status === 'success' && file.cloudinaryPublicId
+
+    // Once a photo has uploaded, this button deletes it from the gallery, so
+    // ask first: an X in an upload list reads as "clear from list".
+    if (alreadyUploaded && !window.confirm('Delete this photo? It has already been added to the gallery.')) {
+      return
+    }
 
     // Immediately remove from UI
     setUploadedFiles(prev => {
@@ -293,16 +300,11 @@ export default function PhotoUpload() {
     // Also remove from upload queue if it's waiting
     setUploadQueue(prev => prev.filter(item => item.id !== fileId))
 
-    // If the file was successfully uploaded to Cloudinary, delete it in the background
-    if (file?.status === 'success' && file.cloudinaryPublicId) {
-      fetch('/api/delete', {
-        method: 'DELETE',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ photoId: file.cloudinaryPublicId })
-      }).catch(error => {
+    // Delete through the photo list so the gallery drops it right away
+    if (alreadyUploaded) {
+      deletePhoto(file.cloudinaryPublicId!).catch(error => {
         console.error('Failed to delete from Cloudinary:', error)
+        alert('That photo could not be deleted. It is still in the gallery.')
       })
     }
   }
@@ -493,6 +495,8 @@ export default function PhotoUpload() {
                         <button
                           onClick={() => removeFile(file.id)}
                           className="p-2 text-gray-400 hover:text-red-500 transition-colors"
+                          title={file.status === 'success' ? 'Delete this photo' : 'Remove from list'}
+                          aria-label={file.status === 'success' ? 'Delete this photo' : 'Remove from list'}
                         >
                           <X className="h-5 w-5" />
                         </button>
