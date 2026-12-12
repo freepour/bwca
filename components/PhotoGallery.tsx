@@ -553,14 +553,13 @@ export default function PhotoGallery() {
                     disabled={downloadingIds.has(selectedPhoto.id)}
                     // The ::before extends the tappable area past the visible pill, so a
                     // thumb that lands near it still counts (and doesn't close the viewer).
-                    className="relative flex items-center gap-2 min-h-[44px] px-4 rounded-full bg-white/15 text-white font-medium hover:bg-white/25 active:bg-white/30 transition-colors disabled:opacity-70 before:absolute before:-top-4 before:-bottom-4 before:-left-2 before:-right-4"
+                    className="relative flex items-center justify-center h-11 w-11 rounded-full bg-white/15 text-white hover:bg-white/25 active:bg-white/30 transition-colors disabled:opacity-70 before:absolute before:-top-4 before:-bottom-4 before:-left-2 before:-right-4"
                     title="Download"
                     aria-label="Download photo"
                   >
                     {downloadingIds.has(selectedPhoto.id)
                       ? <Loader2 className="h-5 w-5 animate-spin" />
                       : <Download className="h-5 w-5" />}
-                    <span>Download</span>
                   </button>
                   {user && user.displayName === selectedPhoto.uploadedBy && (
                     <button
