@@ -9,6 +9,7 @@
 interface DownloadablePhoto {
   url: string
   title: string
+  uploadedAt?: string
 }
 
 const BROWSER_UNFRIENDLY = new Set(['heic', 'heif'])
@@ -32,6 +33,18 @@ function getBaseName(title: string): string {
   return cleaned || 'bwca-photo'
 }
 
+// Name downloads after when the photo was taken: BWCA_2025-09-01_14-32-05.
+// Titles are usually Cloudinary's random IDs (its photo list doesn't include
+// original filenames), and dates also sort a downloads folder in trip order.
+function getDateName(uploadedAt: string | undefined): string | null {
+  if (!uploadedAt) return null
+  const d = new Date(uploadedAt)
+  if (isNaN(d.getTime())) return null
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `BWCA_${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}` +
+    `_${pad(d.getHours())}-${pad(d.getMinutes())}-${pad(d.getSeconds())}`
+}
+
 function addTransformation(url: string, transformation: string): string {
   return url.includes('/upload/')
     ? url.replace('/upload/', `/upload/${transformation}/`)
@@ -40,7 +53,7 @@ function addTransformation(url: string, transformation: string): string {
 
 export function getDownloadInfo(photo: DownloadablePhoto) {
   const ext = getExtension(photo.url)
-  const baseName = getBaseName(photo.title)
+  const baseName = getDateName(photo.uploadedAt) ?? getBaseName(photo.title)
 
   // Anything uploaded as HEIC would download as a file Windows and most
   // non-Apple apps can't open, so ask Cloudinary for a JPEG instead.

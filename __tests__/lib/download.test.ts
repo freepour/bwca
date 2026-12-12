@@ -18,6 +18,17 @@ describe('getDownloadInfo', () => {
     expect(getDownloadInfo({ ...photo, title: 'bwca/Day 3: portage!' }).filename).toBe('Day_3_portage.jpg')
   })
 
+  it('names the file after when the photo was taken, in local time', () => {
+    // Tests run in America/Chicago: 19:32:05Z is 14:32:05 CDT
+    const info = getDownloadInfo({ ...photo, title: 'bwca/gj1cgzg1culisijqtfa8', uploadedAt: '2025-09-01T19:32:05.000Z' })
+    expect(info.filename).toBe('BWCA_2025-09-01_14-32-05.jpg')
+    expect(info.attachmentUrl).toContain('/upload/fl_attachment:BWCA_2025-09-01_14-32-05/')
+  })
+
+  it('uses the title when the date is missing or invalid', () => {
+    expect(getDownloadInfo({ ...photo, uploadedAt: 'not a date' }).filename).toBe('IMG_4821.jpg')
+  })
+
   it('falls back to a generic name when the title is empty', () => {
     expect(getDownloadInfo({ ...photo, title: '' }).filename).toBe('bwca-photo.jpg')
   })
