@@ -1,11 +1,21 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { getSessionUser, notLoggedIn } from '@/lib/session'
 
 export async function DELETE(request: NextRequest) {
   try {
+    if (!getSessionUser(request)) {
+      return notLoggedIn()
+    }
+
     const { photoId } = await request.json()
 
     if (!photoId) {
       return NextResponse.json({ error: 'No photo ID provided' }, { status: 400 })
+    }
+
+    // Only gallery photos: nothing else in the Cloudinary account
+    if (typeof photoId !== 'string' || !photoId.startsWith('bwca/')) {
+      return NextResponse.json({ error: 'Not a gallery photo' }, { status: 400 })
     }
 
     // Check if Cloudinary is configured

@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useState, useEffect, ReactNode } from 'react'
 import { User } from '@/lib/auth'
+import { SESSION_EXPIRED_EVENT } from '@/lib/session-client'
 
 interface AuthContextType {
   user: User | null
@@ -16,8 +17,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null)
   const [isLoading, setIsLoading] = useState(true)
 
+  const clearUser = () => {
+    setUser(null)
+    localStorage.removeItem('bwca_user')
+  }
+
   useEffect(() => {
-    // Check for stored user on mount
+    // Show the stored user right away, then confirm with the server: the
+    // session cookie is what the API actually checks, and logins from before
+    // it existed don't have one.
     const storedUser = localStorage.getItem('bwca_user')
     if (storedUser) {
       try {
@@ -27,6 +35,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
     }
     setIsLoading(false)
+
+    fetch('/api/session', { cache: 'no-store' })
+      .then(response => response.json())
+      .then(data => {
+        if (data.user) {
+          setUser(data.user)
+          localStorage.setItem('bwca_user', JSON.stringify(data.user))
+        } else {
+          clearUser()
+        }
+      })
+      // Offline or the server hiccuped: keep what we have rather than log out
+      .catch(() => {})
+
+    window.addEventListener(SESSION_EXPIRED_EVENT, clearUser)
+    return () => window.removeEventListener(SESSION_EXPIRED_EVENT, clearUser)
   }, [])
 
   const login = async (username: string, password: string): Promise<boolean> => {
@@ -54,8 +78,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   const logout = () => {
-    setUser(null)
-    localStorage.removeItem('bwca_user')
+    clearUser()
+    fetch('/api/logout', { method: 'POST' }).catch(() => {})
   }
 
   return (

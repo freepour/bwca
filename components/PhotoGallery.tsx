@@ -6,6 +6,7 @@ import { Download, Calendar, User, Camera, Trash2, Loader2 } from 'lucide-react'
 import { useAuth } from '@/contexts/AuthContext'
 import { usePhotos } from '@/contexts/PhotoContext'
 import { downloadPhoto, prefetchPhoto } from '@/lib/download'
+import { noteIfLoggedOut } from '@/lib/session-client'
 
 interface Photo {
   id: string
@@ -154,7 +155,10 @@ export default function PhotoGallery() {
         console.log('✅ Photo deleted successfully')
       } catch (error) {
         console.error('❌ Failed to delete photo:', error)
-        alert('Failed to delete photo. Please try again.')
+        const message = error instanceof Error && /log in/i.test(error.message)
+          ? error.message
+          : 'Failed to delete photo. Please try again.'
+        alert(message)
       }
     }
   }
@@ -200,6 +204,7 @@ export default function PhotoGallery() {
           uploadedBy: selectedPhoto.uploadedBy
         })
       })
+      noteIfLoggedOut(response)
 
       const data = await response.json()
 

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { authenticateUser } from '@/lib/auth'
+import { setSessionCookie } from '@/lib/session'
 
 export async function POST(request: NextRequest) {
   try {
@@ -15,7 +16,9 @@ export async function POST(request: NextRequest) {
     const user = authenticateUser(username, password)
 
     if (user) {
-      return NextResponse.json({ success: true, user })
+      const response = NextResponse.json({ success: true, user })
+      setSessionCookie(response, user)
+      return response
     } else {
       return NextResponse.json(
         { success: false, error: 'Invalid username or password' },

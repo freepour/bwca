@@ -1,6 +1,7 @@
 'use client'
 
 import { createContext, useContext, useState, useEffect, useRef, ReactNode } from 'react'
+import { noteIfLoggedOut } from '@/lib/session-client'
 
 interface Photo {
   id: string
@@ -163,6 +164,7 @@ export function PhotoProvider({ children }: { children: ReactNode }) {
         },
         body: JSON.stringify({ photoId: id })
       })
+      noteIfLoggedOut(response)
       data = await response.json()
     } catch (error) {
       console.error('Error deleting photo:', error)

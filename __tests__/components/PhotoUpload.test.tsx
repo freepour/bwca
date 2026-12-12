@@ -177,7 +177,7 @@ describe('PhotoUpload', () => {
       process.env.NEXT_PUBLIC_CLOUDINARY_API_KEY = '123'
       global.fetch = jest.fn((url: string) => Promise.resolve(
         url === '/api/upload-signature'
-          ? { ok: true, json: async () => ({ signature: 'sig' }) }
+          ? { ok: true, json: async () => ({ signature: 'sig', params: { timestamp: '1', folder: 'bwca', context: 'uploaded_by=TestUser' } }) }
           : uploadSucceeds
             ? { ok: true, json: async () => ({ secure_url: 'https://res.cloudinary.com/test/image/upload/v1/bwca/new.jpg', public_id: 'bwca/new' }) }
             : { ok: false, statusText: 'Server Error', text: async () => 'boom' }

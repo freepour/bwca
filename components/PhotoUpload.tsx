@@ -6,6 +6,7 @@ import { Upload, X, CheckCircle, AlertCircle, LogIn, RefreshCw } from 'lucide-re
 import { motion, AnimatePresence } from 'framer-motion'
 import { useAuth } from '@/contexts/AuthContext'
 import { usePhotos } from '@/contexts/PhotoContext'
+import { noteIfLoggedOut } from '@/lib/session-client'
 import EXIF from 'exif-js'
 
 interface UploadedFile {
@@ -147,50 +148,35 @@ export default function PhotoUpload() {
         throw new Error('Cloudinary configuration missing')
       }
 
-      // Get upload signature from our API
-      const timestamp = Math.round(new Date().getTime() / 1000)
-      const contextParts = []
-      if (photoDate) contextParts.push(`photo_date=${photoDate}`)
-      if (user?.displayName) contextParts.push(`uploaded_by=${user.displayName}`)
-      const context = contextParts.join('|')
-
       // Check if we need to convert HEIC to JPG
       const isHeic = file.type === 'image/heic' || file.type === 'image/heif' ||
                      file.name.toLowerCase().endsWith('.heic') || file.name.toLowerCase().endsWith('.heif')
 
-      const signatureParams: any = { timestamp, folder: 'bwca', context }
-      if (isHeic) {
-        signatureParams.format = 'jpg'
-        signatureParams.quality = 'auto'
-      }
-
+      // The server signs the upload and decides its parameters (folder,
+      // uploader, timestamp); we send Cloudinary exactly what it signed.
       const sigResponse = await fetch('/api/upload-signature', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(signatureParams)
+        body: JSON.stringify({ photoDate, convertToJpg: isHeic })
       })
 
+      noteIfLoggedOut(sigResponse)
       if (!sigResponse.ok) {
-        throw new Error('Failed to get upload signature')
+        const sigError = await sigResponse.json().catch(() => null)
+        throw new Error(sigError?.error || 'Failed to get upload signature')
       }
 
-      const { signature } = await sigResponse.json()
+      const { signature, params } = await sigResponse.json() as {
+        signature: string
+        params: Record<string, string>
+      }
 
       // Upload directly to Cloudinary (bypasses Vercel limits)
       const formData = new FormData()
       formData.append('file', file)
       formData.append('api_key', apiKey)
-      formData.append('timestamp', timestamp.toString())
       formData.append('signature', signature)
-      formData.append('folder', 'bwca')
-      formData.append('context', context)
-
-      // Convert HEIC to browser-compatible format
-      if (file.type === 'image/heic' || file.type === 'image/heif' ||
-          file.name.toLowerCase().endsWith('.heic') || file.name.toLowerCase().endsWith('.heif')) {
-        formData.append('format', 'jpg')
-        formData.append('quality', 'auto')
-      }
+      Object.entries(params).forEach(([key, value]) => formData.append(key, value))
 
       const controller = new AbortController()
       const timeoutId = setTimeout(() => controller.abort(), 120000)

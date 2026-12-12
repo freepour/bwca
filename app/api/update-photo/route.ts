@@ -1,11 +1,31 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { USERS } from '@/lib/auth'
+import { getSessionUser, notLoggedIn } from '@/lib/session'
 
 export async function PUT(request: NextRequest) {
   try {
+    if (!getSessionUser(request)) {
+      return notLoggedIn()
+    }
+
     const { photoId, newDateTime, uploadedBy } = await request.json()
 
     if (!photoId || !newDateTime) {
       return NextResponse.json({ error: 'Missing photoId or newDateTime' }, { status: 400 })
+    }
+
+    if (typeof photoId !== 'string' || !photoId.startsWith('bwca/')) {
+      return NextResponse.json({ error: 'Not a gallery photo' }, { status: 400 })
+    }
+
+    // These go into Cloudinary's context string, where "|" and "=" are
+    // separators: accept only a real date and one of the four names.
+    const parsedDate = new Date(newDateTime)
+    if (typeof newDateTime !== 'string' || isNaN(parsedDate.getTime())) {
+      return NextResponse.json({ error: 'Invalid date' }, { status: 400 })
+    }
+    if (uploadedBy && !USERS.some(u => u.displayName === uploadedBy)) {
+      return NextResponse.json({ error: 'Unknown uploader' }, { status: 400 })
     }
 
     // Check if Cloudinary is configured
@@ -26,7 +46,7 @@ export async function PUT(request: NextRequest) {
       const { cloudinary } = await import('@/lib/cloudinary')
 
       // Build context with both photo_date and uploaded_by to preserve user info
-      const contextParts = [`photo_date=${newDateTime}`]
+      const contextParts = [`photo_date=${parsedDate.toISOString()}`]
       if (uploadedBy) {
         contextParts.push(`uploaded_by=${uploadedBy}`)
       }
