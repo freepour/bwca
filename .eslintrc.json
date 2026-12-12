@@ -1,0 +1,8 @@
+{
+  "extends": "next/core-web-vitals",
+  "rules": {
+    // Photos are plain <img> tags on purpose: Cloudinary already resizes
+    // them, and next/image's optimizer is disabled (see next.config.js).
+    "@next/next/no-img-element": "off"
+  }
+}
