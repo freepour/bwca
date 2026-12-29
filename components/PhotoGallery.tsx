@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect } from 'react'
+import { TRIP_SHORT_NAME } from '@/lib/trip'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Download, Calendar, User, Camera, Trash2, Loader2 } from 'lucide-react'
 import { useAuth } from '@/contexts/AuthContext'
@@ -329,7 +330,7 @@ export default function PhotoGallery() {
           </h3>
           <p className="text-gray-600 mb-6">
             {filter === 'all' 
-              ? 'Be the first to upload photos from your BWCA adventure!'
+              ? `Be the first to upload photos from your ${TRIP_SHORT_NAME} adventure!`
               : 'No photos found for this day. Try a different filter.'
             }
           </p>

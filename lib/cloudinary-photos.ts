@@ -1,3 +1,5 @@
+import { getTripFolder } from '@/lib/trip'
+
 // Function to fetch all photos from Cloudinary with pagination
 export async function getAllPhotos() {
   try {
@@ -34,7 +36,7 @@ export async function getAllPhotos() {
     do {
       const apiUrl = new URL(`https://api.cloudinary.com/v1_1/${cloudName}/resources/image`)
       apiUrl.searchParams.set('type', 'upload')
-      apiUrl.searchParams.set('prefix', 'bwca/')
+      apiUrl.searchParams.set('prefix', `${getTripFolder()}/`)
       apiUrl.searchParams.set('max_results', '500')
       apiUrl.searchParams.set('context', 'true')
       if (nextCursor) {

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { USERS } from '@/lib/auth'
+import { getUsers } from '@/lib/auth'
 import { getSessionUser, notLoggedIn } from '@/lib/session'
+import { isTripPhoto } from '@/lib/trip'
 
 export async function PUT(request: NextRequest) {
   try {
@@ -14,17 +15,17 @@ export async function PUT(request: NextRequest) {
       return NextResponse.json({ error: 'Missing photoId or newDateTime' }, { status: 400 })
     }
 
-    if (typeof photoId !== 'string' || !photoId.startsWith('bwca/')) {
+    if (!isTripPhoto(photoId)) {
       return NextResponse.json({ error: 'Not a gallery photo' }, { status: 400 })
     }
 
     // These go into Cloudinary's context string, where "|" and "=" are
-    // separators: accept only a real date and one of the four names.
+    // separators: accept only a real date and one of the trip's names.
     const parsedDate = new Date(newDateTime)
     if (typeof newDateTime !== 'string' || isNaN(parsedDate.getTime())) {
       return NextResponse.json({ error: 'Invalid date' }, { status: 400 })
     }
-    if (uploadedBy && !USERS.some(u => u.displayName === uploadedBy)) {
+    if (uploadedBy && !getUsers().some(u => u.displayName === uploadedBy)) {
       return NextResponse.json({ error: 'Unknown uploader' }, { status: 400 })
     }
 

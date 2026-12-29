@@ -32,5 +32,5 @@ process.env.CLOUDINARY_CLOUD_NAME = 'test'
 process.env.CLOUDINARY_API_KEY = '123'
 process.env.CLOUDINARY_API_SECRET = 'secret'
 
-// Mock BWCA password for testing
-process.env.BWCA_PASSWORD = 'test-password-for-jest'
+// Mock trip password for testing
+process.env.TRIP_PASSWORD = 'test-password-for-jest'

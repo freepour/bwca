@@ -1,10 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server'
 import crypto from 'crypto'
 import { getSessionUser, notLoggedIn } from '@/lib/session'
+import { getTripFolder } from '@/lib/trip'
 
 // Sign a direct-to-Cloudinary upload for a logged-in user.
 //
-// The server decides what gets signed: always the bwca folder, the uploader
+// The server decides what gets signed: always this trip's folder, the uploader
 // from the session (not whatever the browser claims), and a validated date.
 // The browser must send Cloudinary exactly these values, so we return them.
 export async function POST(request: NextRequest) {
@@ -46,7 +47,7 @@ export async function POST(request: NextRequest) {
 
     const params: Record<string, string> = {
       timestamp: Math.round(Date.now() / 1000).toString(),
-      folder: 'bwca',
+      folder: getTripFolder(),
       context: contextParts.join('|'),
     }
 

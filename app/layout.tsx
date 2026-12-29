@@ -3,11 +3,12 @@ import { Inter } from 'next/font/google'
 import './globals.css'
 import { AuthProvider } from '@/contexts/AuthContext'
 import { PhotoProvider } from '@/contexts/PhotoContext'
+import { TRIP_NAME } from '@/lib/trip'
 
 const inter = Inter({ subsets: ['latin'] })
 
 export const metadata: Metadata = {
-  title: 'BWCA Photo Share',
+  title: TRIP_NAME === 'BWCA Adventure 2025' ? 'BWCA Photo Share' : TRIP_NAME,
   description: 'Share photos from your trip with friends',
 }
 

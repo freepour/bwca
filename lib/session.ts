@@ -6,6 +6,7 @@
 import crypto from 'crypto'
 import { NextRequest, NextResponse } from 'next/server'
 import { User, getUserByUsername } from '@/lib/auth'
+import { getTripPassword } from '@/lib/trip'
 
 export const SESSION_COOKIE = 'bwca_session'
 // A year. Four friends and a photo album: nobody wants to log in every week.
@@ -14,10 +15,7 @@ const MAX_AGE_SECONDS = 60 * 60 * 24 * 365
 // Derived from the shared password, so there's nothing new to configure and
 // changing the password signs everyone out. SESSION_SECRET overrides it.
 function signingKey(): Buffer {
-  const base = process.env.SESSION_SECRET || process.env.BWCA_PASSWORD
-  if (!base) {
-    throw new Error('BWCA_PASSWORD environment variable is required')
-  }
+  const base = process.env.SESSION_SECRET || getTripPassword()
   return crypto.createHash('sha256').update(`bwca-session:${base}`).digest()
 }
 

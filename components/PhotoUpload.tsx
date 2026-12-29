@@ -8,6 +8,7 @@ import { useAuth } from '@/contexts/AuthContext'
 import { usePhotos } from '@/contexts/PhotoContext'
 import { noteIfLoggedOut } from '@/lib/session-client'
 import EXIF from 'exif-js'
+import { TRIP_SHORT_NAME } from '@/lib/trip'
 
 interface UploadedFile {
   id: string
@@ -330,7 +331,7 @@ export default function PhotoUpload() {
       <div className="bg-primary-50 border border-primary-200 rounded-lg p-4">
         <p className="text-primary-800">
           Welcome back, <span className="font-medium">{user.displayName}</span>! 
-          Upload your BWCA photos to share with the group.
+          Upload your {TRIP_SHORT_NAME} photos to share with the group.
         </p>
       </div>
 

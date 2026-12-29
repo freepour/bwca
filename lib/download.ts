@@ -6,6 +6,8 @@
 // browser a same-origin blob URL, and fall back to Cloudinary's fl_attachment
 // flag, which makes the CDN send Content-Disposition: attachment.
 
+import { TRIP_FILE_PREFIX } from '@/lib/trip'
+
 interface DownloadablePhoto {
   url: string
   title: string
@@ -30,7 +32,7 @@ function getBaseName(title: string): string {
   const last = title.split('/').pop() || ''
   const withoutExt = last.replace(/\.[a-z0-9]+$/i, '')
   const cleaned = withoutExt.replace(/[^A-Za-z0-9_-]+/g, '_').replace(/^_+|_+$/g, '')
-  return cleaned || 'bwca-photo'
+  return cleaned || `${TRIP_FILE_PREFIX.toLowerCase()}-photo`
 }
 
 // Name downloads after when the photo was taken: BWCA_2025-09-01_14-32-05.
@@ -41,7 +43,7 @@ function getDateName(uploadedAt: string | undefined): string | null {
   const d = new Date(uploadedAt)
   if (isNaN(d.getTime())) return null
   const pad = (n: number) => String(n).padStart(2, '0')
-  return `BWCA_${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}` +
+  return `${TRIP_FILE_PREFIX}_${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}` +
     `_${pad(d.getHours())}-${pad(d.getMinutes())}-${pad(d.getSeconds())}`
 }
 

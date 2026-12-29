@@ -74,6 +74,24 @@ CLOUDINARY_API_KEY="your-api-key"
 CLOUDINARY_API_SECRET="your-api-secret"
 ```
 
+## Running it for another trip
+
+One repo, one Vercel project per trip. Create a second Vercel project from
+this same repository, give it its own domain, and set:
+
+| Variable | What it is | Example |
+| --- | --- | --- |
+| `TRIP_NAME` | Heading and browser tab | `Baja 2027` |
+| `TRIP_SHORT_NAME` | Used in sentences and download filenames | `Baja` |
+| `TRIP_FOLDER` | Cloudinary folder for this trip's photos | `baja` |
+| `TRIP_USERS` | Comma-separated names who can log in | `Ana,Mike` |
+| `TRIP_PASSWORD` | The shared password | |
+
+plus the `CLOUDINARY_*` variables. Trips can share one Cloudinary account as
+long as each has its own `TRIP_FOLDER`: a site only lists, uploads to and
+deletes from its own folder. With no `TRIP_*` variables set, the site is the
+original BWCA one. Every push deploys every trip's site.
+
 ## Deployment
 
 ### Vercel (Recommended)

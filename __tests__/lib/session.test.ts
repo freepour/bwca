@@ -1,8 +1,8 @@
 /** @jest-environment node */
 import { createSessionToken, verifySessionToken } from '@/lib/session'
-import { USERS } from '@/lib/auth'
+import { getUsers } from '@/lib/auth'
 
-const deadeye = USERS[0]
+const deadeye = getUsers()[0]
 
 describe('session tokens', () => {
   it('round-trips a user', () => {
@@ -23,13 +23,13 @@ describe('session tokens', () => {
   })
 
   it('rejects a token signed with a different password', () => {
-    const original = process.env.BWCA_PASSWORD
+    const original = process.env.TRIP_PASSWORD
     const token = createSessionToken(deadeye)
-    process.env.BWCA_PASSWORD = 'a-new-password'
+    process.env.TRIP_PASSWORD = 'a-new-password'
     try {
       expect(verifySessionToken(token)).toBeNull()
     } finally {
-      process.env.BWCA_PASSWORD = original
+      process.env.TRIP_PASSWORD = original
     }
   })
 

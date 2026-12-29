@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getSessionUser, notLoggedIn } from '@/lib/session'
+import { isTripPhoto } from '@/lib/trip'
 
 export async function DELETE(request: NextRequest) {
   try {
@@ -14,7 +15,7 @@ export async function DELETE(request: NextRequest) {
     }
 
     // Only gallery photos: nothing else in the Cloudinary account
-    if (typeof photoId !== 'string' || !photoId.startsWith('bwca/')) {
+    if (!isTripPhoto(photoId)) {
       return NextResponse.json({ error: 'Not a gallery photo' }, { status: 400 })
     }
 

@@ -1,16 +1,16 @@
-import { authenticateUser, getUserById, getUserByUsername, USERS } from '@/lib/auth'
+import { authenticateUser, getUserById, getUserByUsername, getUsers } from '@/lib/auth'
 
 describe('Auth utilities', () => {
   describe('authenticateUser', () => {
     it('authenticates user with correct password and username', () => {
-      const user = authenticateUser('deadeye', process.env.BWCA_PASSWORD!)
+      const user = authenticateUser('deadeye', process.env.TRIP_PASSWORD!)
       expect(user).toBeTruthy()
       expect(user?.username).toBe('deadeye')
       expect(user?.displayName).toBe('Deadeye')
     })
 
     it('is case insensitive for username', () => {
-      const user = authenticateUser('DEADEYE', process.env.BWCA_PASSWORD!)
+      const user = authenticateUser('DEADEYE', process.env.TRIP_PASSWORD!)
       expect(user).toBeTruthy()
       expect(user?.username).toBe('deadeye')
     })
@@ -21,12 +21,12 @@ describe('Auth utilities', () => {
     })
 
     it('returns null for non-existent user', () => {
-      const user = authenticateUser('nonexistent', process.env.BWCA_PASSWORD!)
+      const user = authenticateUser('nonexistent', process.env.TRIP_PASSWORD!)
       expect(user).toBeNull()
     })
 
     it('authenticates all valid users', () => {
-      const password = process.env.BWCA_PASSWORD!
+      const password = process.env.TRIP_PASSWORD!
       const usernames = ['deadeye', 'shackleton', 'whitey', 'scooter']
 
       usernames.forEach(username => {
@@ -92,21 +92,21 @@ describe('Auth utilities', () => {
     })
   })
 
-  describe('USERS constant', () => {
+  describe('getUsers', () => {
     it('contains 4 users', () => {
-      expect(USERS).toHaveLength(4)
+      expect(getUsers()).toHaveLength(4)
     })
 
     it('has unique ids', () => {
-      const ids = USERS.map(u => u.id)
+      const ids = getUsers().map(u => u.id)
       const uniqueIds = new Set(ids)
-      expect(uniqueIds.size).toBe(USERS.length)
+      expect(uniqueIds.size).toBe(getUsers().length)
     })
 
     it('has unique usernames', () => {
-      const usernames = USERS.map(u => u.username)
+      const usernames = getUsers().map(u => u.username)
       const uniqueUsernames = new Set(usernames)
-      expect(uniqueUsernames.size).toBe(USERS.length)
+      expect(uniqueUsernames.size).toBe(getUsers().length)
     })
   })
 })

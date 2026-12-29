@@ -7,6 +7,7 @@ import PhotoGallery from '@/components/PhotoGallery'
 import LoginModal from '@/components/LoginModal'
 import UserMenu from '@/components/UserMenu'
 import { useAuth } from '@/contexts/AuthContext'
+import { TRIP_NAME } from '@/lib/trip'
 
 export default function Home() {
   const [activeTab, setActiveTab] = useState<'upload' | 'gallery'>('gallery')
@@ -21,7 +22,7 @@ export default function Home() {
           <div className="flex justify-between items-center py-6">
             <div className="flex items-center space-x-3">
               <Camera className="h-8 w-8 text-primary-600" />
-              <h1 className="text-2xl font-bold text-gray-900">BWCA Adventure 2025</h1>
+              <h1 className="text-2xl font-bold text-gray-900">{TRIP_NAME}</h1>
             </div>
             <div className="flex items-center space-x-4">
               {user ? (

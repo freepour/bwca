@@ -2,7 +2,7 @@
 import crypto from 'crypto'
 import { NextRequest } from 'next/server'
 import { createSessionToken, SESSION_COOKIE } from '@/lib/session'
-import { USERS } from '@/lib/auth'
+import { getUsers } from '@/lib/auth'
 import { DELETE as deleteRoute } from '@/app/api/delete/route'
 import { PUT as updateRoute } from '@/app/api/update-photo/route'
 import { POST as signRoute } from '@/app/api/upload-signature/route'
@@ -16,7 +16,7 @@ jest.mock('@/lib/cloudinary', () => ({
   cloudinary: { uploader: { destroy: (...a: unknown[]) => mockDestroy(...a), explicit: (...a: unknown[]) => mockExplicit(...a) } },
 }))
 
-const deadeye = USERS[0]
+const deadeye = getUsers()[0]
 const loggedIn = { cookie: `${SESSION_COOKIE}=${createSessionToken(deadeye)}` }
 
 function req(path: string, method: string, body?: unknown, headers: Record<string, string> = {}) {
@@ -106,7 +106,7 @@ describe('when logged in', () => {
 
 describe('login, session and logout', () => {
   it('sets an HttpOnly session cookie on a correct password', async () => {
-    const res = await loginRoute(req('/api/login', 'POST', { username: 'deadeye', password: process.env.BWCA_PASSWORD }))
+    const res = await loginRoute(req('/api/login', 'POST', { username: 'deadeye', password: process.env.TRIP_PASSWORD }))
     expect(res.status).toBe(200)
     const cookie = res.cookies.get(SESSION_COOKIE)
     expect(cookie?.value).toBeTruthy()
