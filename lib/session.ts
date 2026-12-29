@@ -19,7 +19,8 @@ function signingKey(): Buffer {
   return crypto.createHash('sha256').update(`bwca-session:${base}`).digest()
 }
 
-function sign(payload: string): string {
+// Also signs the short-lived passkey challenge cookie (lib/passkeys.ts).
+export function sign(payload: string): string {
   return crypto.createHmac('sha256', signingKey()).update(payload).digest('base64url')
 }
 

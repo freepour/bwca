@@ -14,16 +14,25 @@
 //                    log in. The username is the name,
 //                    lowercased, without spaces.
 //   TRIP_PASSWORD    The shared password. (BWCA_PASSWORD still works.)
+//   TRIP_ICON        Home-screen icon: van, tent, camera,   "tent"
+//                    mountain, sailboat or palm.
+//   TRIP_COLOR       Icon background, as #rrggbb.           "#2563eb"
 
 const DEFAULT_NAME = 'BWCA Adventure 2025'
 const DEFAULT_SHORT_NAME = 'BWCA'
 const DEFAULT_FOLDER = 'bwca'
 const DEFAULT_USERS = 'Deadeye,Shackleton,Whitey,Scooter'
 
-// Safe in the browser: next.config.js copies TRIP_NAME and TRIP_SHORT_NAME
-// into these NEXT_PUBLIC_ names at build time.
+// Safe in the browser: next.config.js copies TRIP_NAME, TRIP_SHORT_NAME,
+// TRIP_ICON and TRIP_COLOR into these NEXT_PUBLIC_ names at build time.
 export const TRIP_NAME = process.env.NEXT_PUBLIC_TRIP_NAME || DEFAULT_NAME
 export const TRIP_SHORT_NAME = process.env.NEXT_PUBLIC_TRIP_SHORT_NAME || DEFAULT_SHORT_NAME
+
+export const TRIP_ICON = process.env.NEXT_PUBLIC_TRIP_ICON || 'tent'
+// Anything that isn't a plain hex colour falls back to the site's blue.
+export const TRIP_COLOR = /^#[0-9a-f]{6}$/i.test(process.env.NEXT_PUBLIC_TRIP_COLOR || '')
+  ? (process.env.NEXT_PUBLIC_TRIP_COLOR as string)
+  : '#2563eb'
 
 // Prefix for downloaded files ("BWCA_2025-09-01_14-32-05.jpg"). Also goes in
 // Cloudinary's fl_attachment parameter, which only tolerates plain characters.

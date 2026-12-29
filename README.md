@@ -86,11 +86,24 @@ this same repository, give it its own domain, and set:
 | `TRIP_FOLDER` | Cloudinary folder for this trip's photos | `baja` |
 | `TRIP_USERS` | Comma-separated names who can log in | `Ana,Mike` |
 | `TRIP_PASSWORD` | The shared password | |
+| `TRIP_ICON` | Home-screen icon: `van`, `tent`, `camera`, `mountain`, `sailboat` or `palm` | `van` |
+| `TRIP_COLOR` | Icon background colour | `#0d9488` |
 
 plus the `CLOUDINARY_*` variables. Trips can share one Cloudinary account as
 long as each has its own `TRIP_FOLDER`: a site only lists, uploads to and
 deletes from its own folder. With no `TRIP_*` variables set, the site is the
 original BWCA one. Every push deploys every trip's site.
+
+## Passkeys and the home-screen app
+
+Log in once with the password, then choose **Add a passkey on this device**
+from the menu under your name. After that, **Log in with a passkey** needs no
+username or password. Passkeys are stored as metadata in Cloudinary, in
+`<TRIP_FOLDER>-passkeys/`; there is no database.
+
+On an iPhone, open the site in Safari, tap Share, then **Add to Home Screen**.
+The home-screen app keeps its own login, separate from Safari's, so log in
+(and add a passkey) there too.
 
 ## Deployment
 

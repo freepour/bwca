@@ -3,10 +3,12 @@
 import { createContext, useContext, useState, useEffect, ReactNode } from 'react'
 import { User } from '@/lib/auth'
 import { SESSION_EXPIRED_EVENT } from '@/lib/session-client'
+import { logInWithPasskey, PasskeyLoginResult } from '@/lib/passkey-client'
 
 interface AuthContextType {
   user: User | null
   login: (username: string, password: string) => Promise<boolean>
+  loginWithPasskey: () => Promise<'ok' | 'cancelled' | 'failed'>
   logout: () => void
   isLoading: boolean
 }
@@ -77,13 +79,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }
 
+  const loginWithPasskey = async () => {
+    const result: PasskeyLoginResult = await logInWithPasskey()
+    if (typeof result === 'string') return result
+    setUser(result.user)
+    localStorage.setItem('bwca_user', JSON.stringify(result.user))
+    return 'ok' as const
+  }
+
   const logout = () => {
     clearUser()
     fetch('/api/logout', { method: 'POST' }).catch(() => {})
   }
 
   return (
-    <AuthContext.Provider value={{ user, login, logout, isLoading }}>
+    <AuthContext.Provider value={{ user, login, loginWithPasskey, logout, isLoading }}>
       {children}
     </AuthContext.Provider>
   )
